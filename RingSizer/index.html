@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Meranie veľkosti prsteňa</title>
+<style>
+  :root {
+    --bg: #12121a;
+    --card: #1e1e2a;
+    --card2: #262636;
+    --text: #eceaf4;
+    --muted: #9a97ad;
+    --accent: #e8b34b;
+    --accent2: #4bc8e8;
+    --border: #35354a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; padding-bottom: 40px;
+  }
+  header { text-align: center; padding: 20px 16px 8px; }
+  header h1 { font-size: 1.35rem; font-weight: 700; }
+  header p { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  .tabs {
+    display: flex; gap: 6px; padding: 12px 12px 0; max-width: 560px; margin: 0 auto;
+  }
+  .tab {
+    flex: 1; padding: 10px 4px; text-align: center; font-size: 0.8rem; font-weight: 600;
+    background: var(--card); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 10px 10px 0 0; cursor: pointer; border-bottom: none;
+  }
+  .tab.active { background: var(--card2); color: var(--accent); }
+  main { max-width: 560px; margin: 0 auto; padding: 0 12px; }
+  .panel {
+    display: none; background: var(--card2); border: 1px solid var(--border);
+    border-radius: 0 0 12px 12px; padding: 16px;
+  }
+  .panel.active { display: block; }
+  h2 { font-size: 1rem; margin-bottom: 8px; }
+  h3 { font-size: 0.9rem; margin: 14px 0 6px; color: var(--accent); }
+  p, li { font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
+  ol, ul { padding-left: 20px; margin: 6px 0; }
+  .btn {
+    display: inline-block; padding: 10px 16px; border-radius: 10px; border: none;
+    background: var(--accent); color: #1a1305; font-weight: 700; font-size: 0.9rem;
+    cursor: pointer; margin: 6px 4px 0 0;
+  }
+  .btn.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+  .btn.small { padding: 8px 12px; font-size: 0.85rem; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+  input[type=range] { flex: 1; min-width: 140px; accent-color: var(--accent); height: 28px; }
+  select, input[type=number] {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px; font-size: 0.9rem;
+  }
+  .readout { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 84px; text-align: right; }
+  .warn {
+    background: #3a2c15; border: 1px solid #6b5121; color: #ecd9a8;
+    padding: 10px; border-radius: 10px; font-size: 0.82rem; margin: 8px 0;
+  }
+  .ok { background: #16321f; border-color: #2a6b3f; color: #b9ecc8; }
+  /* ---- kalibrácia ---- */
+  #cardBox {
+    background: linear-gradient(135deg, #2c3e6b, #1d2947);
+    border: 2px solid var(--accent2); border-radius: 10px;
+    margin: 12px auto; position: relative; overflow: hidden;
+  }
+  #cardBox::after {
+    content: "PLATOBNÁ KARTA (nastojato) — priložte kartu na tento obdĺžnik";
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #8fa5d8; font-size: 0.65rem; text-align: center; padding: 8px;
+  }
+  /* ---- kruh na prsteň ---- */
+  #ringStage { position: relative; height: 300px; display: flex; align-items: center; justify-content: center; }
+  #ringCircle {
+    border: 2px solid var(--accent); border-radius: 50%;
+    box-shadow: 0 0 0 2000px rgba(0,0,0,0.25);
+  }
+  /* ---- fotka ---- */
+  #photoWrap { position: relative; width: 100%; margin-top: 8px; }
+  #photoCanvas { width: 100%; display: block; border-radius: 10px; touch-action: none; background: var(--card); }
+  /* ---- výsledok ---- */
+  .result {
+    background: var(--card); border: 1px solid var(--accent); border-radius: 12px;
+    padding: 12px; margin-top: 12px;
+  }
+  .result .big { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+  .sizes { display: flex; gap: 8px; margin-top: 8px; }
+  .sizebox {
+    flex: 1; background: var(--card2); border: 1px solid var(--border); border-radius: 10px;
+    text-align: center; padding: 8px 4px;
+  }
+  .sizebox .lbl { font-size: 0.7rem; color: var(--muted); }
+  .sizebox .val { font-size: 1.15rem; font-weight: 800; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 8px; }
+  th, td { padding: 5px 6px; text-align: center; border-bottom: 1px solid var(--border); }
+  th { color: var(--accent); font-size: 0.75rem; }
+  tr.hit { background: #3a2c15; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>💍 Meranie veľkosti prsteňa</h1>
+  <p>Tri spôsoby, ako zistiť veľkosť prsteňa — priamo v prehliadači</p>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-tab="ring">Prsteň na displeji</div>
+  <div class="tab" data-tab="photo">Fotka s mincou</div>
+  <div class="tab" data-tab="table">Papierik &amp; tabuľka</div>
+</div>
+
+<main>
+
+<!-- ================= METÓDA 1: prsteň na displeji ================= -->
+<section class="panel active" id="panel-ring">
+  <h2>Najpresnejšia metóda: priložte existujúci prsteň na displej</h2>
+  <p>Potrebujete prsteň, ktorý dotyčnej osobe sedí. Kruh na displeji zväčšujte,
+     kým presne nevyplní <b>vnútorný okraj</b> prsteňa.</p>
+
+  <div id="calibWarn" class="warn">
+    ⚠️ Displej ešte nie je skalibrovaný — rozmery by boli nepresné.
+    Skalibrujte ho platobnou kartou (trvá 10 sekúnd).
+  </div>
+
+  <h3>1. Kalibrácia displeja</h3>
+  <p>Priložte na modrý obdĺžnik ľubovoľnú platobnú kartu <b>nastojato</b> (kratšou stranou
+     vodorovne — všetky karty majú presne 53,98 × 85,60 mm) a posúvajte posuvník,
+     kým obdĺžnik presne nekopíruje obrys karty.</p>
+  <div id="cardBox"></div>
+  <div class="row">
+    <input type="range" id="calibSlider" min="120" max="600" step="0.5" value="216">
+    <button class="btn small secondary" id="calibMinus">−</button>
+    <button class="btn small secondary" id="calibPlus">+</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="calibSave">Uložiť kalibráciu</button>
+    <span id="calibStatus" class="readout" style="min-width:0"></span>
+  </div>
+
+  <h3>2. Priložte prsteň na kruh</h3>
+  <p>Položte prsteň na displej a upravte kruh tak, aby sa žltá čiara dotýkala
+     vnútorného okraja prsteňa po celom obvode.</p>
+  <div id="ringStage"><div id="ringCircle"></div></div>
+  <div class="row">
+    <input type="range" id="ringSlider" min="10" max="26" step="0.05" value="17">
+    <button class="btn small secondary" id="ringMinus">−0,1</button>
+    <button class="btn small secondary" id="ringPlus">+0,1</button>
+  </div>
+  <div class="result" id="ringResult"></div>
+</section>
+
+<!-- ================= METÓDA 2: fotka s mincou ================= -->
+<section class="panel" id="panel-photo">
+  <h2>Fotka prsta s mincou ako mierkou</h2>
+  <ol>
+    <li>Položte ruku naplocho na stôl, vedľa prsta položte mincu.</li>
+    <li>Foťte <b>kolmo zhora</b>, z výšky aspoň 30 cm (menšie skreslenie).</li>
+    <li>Na fotke natiahnite <span style="color:var(--accent)">žltú čiaru</span> cez priemer mince
+        a <span style="color:var(--accent2)">modrú čiaru</span> cez šírku prsta v mieste, kde sa nosí prsteň.
+        Ak je hánka širšia, zmerajte radšej hánku — prsteň cez ňu musí prejsť.</li>
+  </ol>
+  <div class="row">
+    <label class="btn" for="photoInput">📷 Odfotiť / vybrať fotku</label>
+    <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none">
+    <select id="coinSelect">
+      <option value="23.25">1 € (23,25 mm)</option>
+      <option value="25.75">2 € (25,75 mm)</option>
+      <option value="24.25">50 centov (24,25 mm)</option>
+      <option value="22.25">20 centov (22,25 mm)</option>
+      <option value="19.75">10 centov (19,75 mm)</option>
+      <option value="custom">Iný priemer…</option>
+    </select>
+    <input type="number" id="coinCustom" step="0.05" min="10" max="40" value="23.25"
+           style="display:none; width:90px" aria-label="Priemer mince v mm">
+  </div>
+  <div id="photoWrap">
+    <canvas id="photoCanvas"></canvas>
+  </div>
+  <p id="photoHint" style="margin-top:6px">Ťahajte koncové body čiar — pri ťahaní sa zobrazí lupa pre presné umiestnenie.</p>
+  <div class="result" id="photoResult" style="display:none"></div>
+</section>
+
+<!-- ================= METÓDA 3: papierik + tabuľka ================= -->
+<section class="panel" id="panel-table">
+  <h2>Metóda s papierikom / špagátom</h2>
+  <ol>
+    <li>Odstrihnite tenký pásik papiera (~5 mm) alebo špagát.</li>
+    <li>Obtočte ho okolo prsta tam, kde sa bude nosiť prsteň — tesne, ale nie zarezávajúco.</li>
+    <li>Označte miesto prekrytia perom a zmerajte dĺžku pravítkom v milimetroch.</li>
+    <li>Zadajte obvod nižšie:</li>
+  </ol>
+  <div class="row">
+    <label for="circInput" style="font-size:0.85rem">Obvod prsta (mm):</label>
+    <input type="number" id="circInput" step="0.5" min="40" max="76" placeholder="napr. 54">
+  </div>
+  <div class="result" id="circResult" style="display:none"></div>
+
+  <h3>Prevodná tabuľka veľkostí</h3>
+  <table id="sizeTable">
+    <thead><tr><th>Priemer (mm)</th><th>Obvod / EU</th><th>US</th><th>UK</th></tr></thead>
+    <tbody></tbody>
+  </table>
+
+  <h3>Prečo nie LiDAR?</h3>
+  <p>LiDAR v iPhone má hĺbkové rozlíšenie okolo 5 mm — rozdiel medzi dvoma susednými
+     veľkosťami prsteňa je pritom len ~0,3 mm priemeru. Na meranie prsta je preto nepoužiteľný.
+     Najpresnejšie je meranie existujúceho prsteňa na kalibrovanom displeji (±0,1 mm),
+     minca na fotke je dobrá záloha (±0,5 mm).</p>
+</section>
+
+</main>
+
+<script>
+"use strict";
+
+/* ================= prevody veľkostí ================= */
+// US: priemer d = 11.6306 + 0.8128 * usSize (štandardný vzťah, US7 = 17.32 mm)
+// UK: obvod c = 37.4 + 1.257 * (index - 1), A = 1 … Z = 26, polovičné kroky
+const UK_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function usFromDiameter(d) { return (d - 11.6306) / 0.8128; }
+function ukFromCirc(c) { return (c - 37.4) / 1.257 + 1; }
+function fmtHalf(v) {
+  const r = Math.round(v * 2) / 2;
+  return Number.isInteger(r) ? String(r) : (Math.floor(r) + "½");
+}
+function fmtUK(idx) {
+  const r = Math.round(idx * 2) / 2;
+  const base = Math.floor(r);
+  if (base < 1 || base > 26) return "—";
+  return UK_LETTERS[base - 1] + (r > base ? "½" : "");
+}
+function sizesFromDiameter(d) {
+  const c = Math.PI * d;
+  return {
+    d, c,
+    eu: (Math.round(c * 2) / 2).toLocaleString("sk"),
+    us: fmtHalf(usFromDiameter(d)),
+    uk: fmtUK(ukFromCirc(c))
+  };
+}
+function renderResult(el, d, label) {
+  const s = sizesFromDiameter(d);
+  el.style.display = "block";
+  el.innerHTML =
+    `<div>${label}: <span class="big">${d.toFixed(1).replace(".", ",")} mm</span>` +
+    ` <span style="color:var(--muted);font-size:0.8rem">(obvod ${s.c.toFixed(1).replace(".", ",")} mm)</span></div>` +
+    `<div class="sizes">
+       <div class="sizebox"><div class="lbl">EU / obvod</div><div class="val">${s.eu}</div></div>
+       <div class="sizebox"><div class="lbl">US</div><div class="val">${s.us}</div></div>
+       <div class="sizebox"><div class="lbl">UK</div><div class="val">${s.uk}</div></div>
+     </div>`;
+  highlightTableRow(d);
+}
+
+/* ================= taby ================= */
+document.querySelectorAll(".tab").forEach(t => {
+  t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(x => x.classList.remove("active"));
+    t.classList.add("active");
+    document.getElementById("panel-" + t.dataset.tab).classList.add("active");
+  });
+});
+
+/* ================= kalibrácia ================= */
+// karta nastojato: šírka obdĺžnika = kratšia strana karty (zmestí sa na displej telefónu)
+const CARD_MM = 53.98, CARD_RATIO = 85.60 / 53.98;
+const cardBox = document.getElementById("cardBox");
+const calibSlider = document.getElementById("calibSlider");
+const calibWarn = document.getElementById("calibWarn");
+const calibStatus = document.getElementById("calibStatus");
+let pxPerMm = parseFloat(localStorage.getItem("pxPerMm")) || 0;
+
+function drawCard() {
+  const w = parseFloat(calibSlider.value);
+  const maxW = Math.min(window.innerWidth - 56, 1200);
+  calibSlider.max = maxW;
+  cardBox.style.width = Math.min(w, maxW) + "px";
+  cardBox.style.height = (w * CARD_RATIO) + "px";
+}
+function updateCalibUI() {
+  if (pxPerMm > 0) {
+    calibWarn.classList.add("ok");
+    calibWarn.innerHTML = "✅ Displej je skalibrovaný (" + pxPerMm.toFixed(2) + " px/mm).";
+    calibStatus.textContent = "";
+  }
+}
+calibSlider.addEventListener("input", drawCard);
+document.getElementById("calibMinus").addEventListener("click", () => { calibSlider.value = +calibSlider.value - 1; drawCard(); });
+document.getElementById("calibPlus").addEventListener("click", () => { calibSlider.value = +calibSlider.value + 1; drawCard(); });
+document.getElementById("calibSave").addEventListener("click", () => {
+  pxPerMm = parseFloat(calibSlider.value) / CARD_MM;
+  localStorage.setItem("pxPerMm", pxPerMm);
+  updateCalibUI();
+  drawRing();
+});
+drawCard();
+if (pxPerMm > 0) { calibSlider.value = Math.round(pxPerMm * CARD_MM); drawCard(); updateCalibUI(); }
+
+/* ================= kruh na prsteň ================= */
+const ringCircle = document.getElementById("ringCircle");
+const ringSlider = document.getElementById("ringSlider");
+const ringResult = document.getElementById("ringResult");
+
+function drawRing() {
+  const dMm = parseFloat(ringSlider.value);
+  const scale = pxPerMm > 0 ? pxPerMm : 6; // fallback len na náhľad
+  ringCircle.style.width = ringCircle.style.height = (dMm * scale) + "px";
+  if (pxPerMm > 0) {
+    renderResult(ringResult, dMm, "Vnútorný priemer");
+  } else {
+    ringResult.style.display = "block";
+    ringResult.innerHTML = "<p>Najprv skalibrujte displej kartou — potom sa tu zobrazí veľkosť.</p>";
+  }
+}
+ringSlider.addEventListener("input", drawRing);
+document.getElementById("ringMinus").addEventListener("click", () => { ringSlider.value = +ringSlider.value - 0.1; drawRing(); });
+document.getElementById("ringPlus").addEventListener("click", () => { ringSlider.value = +ringSlider.value + 0.1; drawRing(); });
+drawRing();
+
+/* ================= fotka s mincou ================= */
+const photoCanvas = document.getElementById("photoCanvas");
+const pctx = photoCanvas.getContext("2d");
+const photoInput = document.getElementById("photoInput");
+const coinSelect = document.getElementById("coinSelect");
+const coinCustom = document.getElementById("coinCustom");
+const photoResult = document.getElementById("photoResult");
+let img = null;
+// čiary v súradniciach canvasu (CSS px)
+let lines = null; // { coin: [{x,y},{x,y}], finger: [...] }
+let dragging = null; // { line, idx }
+
+coinSelect.addEventListener("change", () => {
+  coinCustom.style.display = coinSelect.value === "custom" ? "inline-block" : "none";
+  drawPhoto();
+});
+coinCustom.addEventListener("input", drawPhoto);
+
+function coinMm() {
+  return coinSelect.value === "custom" ? (parseFloat(coinCustom.value) || 0) : parseFloat(coinSelect.value);
+}
+
+photoInput.addEventListener("change", e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  const im = new Image();
+  im.onload = () => {
+    img = im;
+    URL.revokeObjectURL(url);
+    layoutPhoto();
+  };
+  im.src = url;
+});
+
+function layoutPhoto() {
+  if (!img) return;
+  const cssW = photoCanvas.parentElement.clientWidth;
+  const cssH = cssW * img.naturalHeight / img.naturalWidth;
+  const dpr = window.devicePixelRatio || 1;
+  photoCanvas.style.height = cssH + "px";
+  photoCanvas.width = Math.round(cssW * dpr);
+  photoCanvas.height = Math.round(cssH * dpr);
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lines = {
+    coin:   [{ x: cssW * 0.2, y: cssH * 0.3 }, { x: cssW * 0.45, y: cssH * 0.3 }],
+    finger: [{ x: cssW * 0.55, y: cssH * 0.65 }, { x: cssW * 0.8, y: cssH * 0.65 }]
+  };
+  drawPhoto();
+}
+
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function drawPhoto() {
+  if (!img || !lines) return;
+  const cssW = photoCanvas.width / (window.devicePixelRatio || 1);
+  const cssH = photoCanvas.height / (window.devicePixelRatio || 1);
+  pctx.clearRect(0, 0, cssW, cssH);
+  pctx.drawImage(img, 0, 0, cssW, cssH);
+
+  for (const [name, color] of [["coin", "#e8b34b"], ["finger", "#4bc8e8"]]) {
+    const [a, b] = lines[name];
+    pctx.strokeStyle = color; pctx.fillStyle = color; pctx.lineWidth = 2;
+    pctx.beginPath(); pctx.moveTo(a.x, a.y); pctx.lineTo(b.x, b.y); pctx.stroke();
+    for (const p of [a, b]) {
+      pctx.beginPath(); pctx.arc(p.x, p.y, 8, 0, Math.PI * 2); pctx.stroke();
+      pctx.beginPath(); pctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2); pctx.fill();
+    }
+  }
+
+  // lupa počas ťahania
+  if (dragging) {
+    const p = lines[dragging.line][dragging.idx];
+    const R = 55, zoom = 3;
+    const lx = p.x < cssW / 2 ? cssW - R - 10 : R + 10; // lupa v protiľahlom rohu
+    const ly = R + 10;
+    pctx.save();
+    pctx.beginPath(); pctx.arc(lx, ly, R, 0, Math.PI * 2); pctx.clip();
+    pctx.fillStyle = "#000"; pctx.fillRect(lx - R, ly - R, 2 * R, 2 * R);
+    const sx = p.x * img.naturalWidth / cssW, sy = p.y * img.naturalHeight / cssH;
+    const srcR = R / zoom * img.naturalWidth / cssW;
+    pctx.drawImage(img, sx - srcR, sy - srcR * 1, srcR * 2, srcR * 2, lx - R, ly - R, 2 * R, 2 * R);
+    pctx.strokeStyle = dragging.line === "coin" ? "#e8b34b" : "#4bc8e8";
+    pctx.lineWidth = 1;
+    pctx.beginPath(); pctx.moveTo(lx - R, ly); pctx.lineTo(lx + R, ly); pctx.stroke();
+    pctx.beginPath(); pctx.moveTo(lx, ly - R); pctx.lineTo(lx, ly + R); pctx.stroke();
+    pctx.restore();
+    pctx.beginPath(); pctx.arc(lx, ly, R, 0, Math.PI * 2);
+    pctx.strokeStyle = "#fff"; pctx.lineWidth = 2; pctx.stroke();
+  }
+
+  // výsledok
+  const coinPx = dist(lines.coin[0], lines.coin[1]);
+  const fingerPx = dist(lines.finger[0], lines.finger[1]);
+  const cmm = coinMm();
+  if (coinPx > 10 && fingerPx > 5 && cmm > 0) {
+    const dMm = fingerPx * cmm / coinPx;
+    if (dMm > 8 && dMm < 30) {
+      renderResult(photoResult, dMm, "Šírka prsta");
+    } else {
+      photoResult.style.display = "block";
+      photoResult.innerHTML = "<p>Nameraná šírka (" + dMm.toFixed(1) +
+        " mm) je mimo bežného rozsahu — skontrolujte umiestnenie čiar a zvolenú mincu.</p>";
+    }
+  }
+}
+
+function canvasPoint(ev) {
+  const r = photoCanvas.getBoundingClientRect();
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+}
+photoCanvas.addEventListener("pointerdown", ev => {
+  if (!lines) return;
+  const p = canvasPoint(ev);
+  let best = null, bestD = 30;
+  for (const name of ["coin", "finger"]) {
+    lines[name].forEach((pt, i) => {
+      const d = dist(p, pt);
+      if (d < bestD) { bestD = d; best = { line: name, idx: i }; }
+    });
+  }
+  if (best) {
+    dragging = best;
+    photoCanvas.setPointerCapture(ev.pointerId);
+    drawPhoto();
+  }
+});
+photoCanvas.addEventListener("pointermove", ev => {
+  if (!dragging) return;
+  const p = canvasPoint(ev);
+  const cssW = photoCanvas.width / (window.devicePixelRatio || 1);
+  const cssH = photoCanvas.height / (window.devicePixelRatio || 1);
+  lines[dragging.line][dragging.idx] = {
+    x: Math.max(0, Math.min(cssW, p.x)),
+    y: Math.max(0, Math.min(cssH, p.y))
+  };
+  drawPhoto();
+});
+["pointerup", "pointercancel"].forEach(evName =>
+  photoCanvas.addEventListener(evName, () => { dragging = null; drawPhoto(); })
+);
+window.addEventListener("resize", layoutPhoto);
+
+/* ================= papierik + tabuľka ================= */
+const circInput = document.getElementById("circInput");
+const circResult = document.getElementById("circResult");
+circInput.addEventListener("input", () => {
+  const c = parseFloat(circInput.value);
+  if (c >= 40 && c <= 76) renderResult(circResult, c / Math.PI, "Priemer prsta");
+  else circResult.style.display = "none";
+});
+
+const tbody = document.querySelector("#sizeTable tbody");
+const tableRows = [];
+for (let us = 3; us <= 13.5; us += 0.5) {
+  const d = 11.6306 + 0.8128 * us;
+  const c = Math.PI * d;
+  tableRows.push(d);
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td>${d.toFixed(1).replace(".", ",")}</td>` +
+    `<td>${(Math.round(c * 2) / 2).toLocaleString("sk")}</td>` +
+    `<td>${fmtHalf(us)}</td><td>${fmtUK(ukFromCirc(c))}</td>`;
+  tbody.appendChild(tr);
+}
+function highlightTableRow(d) {
+  const rows = tbody.querySelectorAll("tr");
+  let bestI = 0, bestDiff = Infinity;
+  tableRows.forEach((rd, i) => {
+    const diff = Math.abs(rd - d);
+    if (diff < bestDiff) { bestDiff = diff; bestI = i; }
+  });
+  rows.forEach((r, i) => r.classList.toggle("hit", i === bestI));
+}
+</script>
+</body>
+</html>
