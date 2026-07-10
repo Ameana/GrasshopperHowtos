@@ -5,11 +5,12 @@ prsteňa priamo v mobilnom prehliadači. Stačí otvoriť `index.html`.
 
 ## Metódy merania
 
-1. **Prsteň na displeji** (najpresnejšia, ±0,1 mm) — displej sa skalibruje platobnou
-   kartou (norma ISO/IEC 7810: 53,98 × 85,60 mm; používa sa kratšia strana, aby sa
-   karta zmestila na displej telefónu) a existujúci prsteň sa priloží na kruh,
-   ktorý sa posuvníkom prispôsobí vnútornému priemeru. Kalibrácia sa ukladá do
-   `localStorage`.
+1. **Prst na displeji** (primárna metóda) — displej sa skalibruje platobnou kartou
+   (norma ISO/IEC 7810: 53,98 × 85,60 mm; používa sa kratšia strana, aby sa karta
+   zmestila na displej telefónu v portréte) a prst sa zľahka priloží medzi dve
+   čiary, ktoré sa posuvníkom prisunú k jeho okrajom. Prepínačom sa dá namiesto
+   prsta zmerať aj vnútorný priemer existujúceho prsteňa (±0,1 mm). Kalibrácia
+   sa ukladá do `localStorage`.
 2. **Fotka s mincou** (±0,5 mm) — na fotke prsta s mincou (eurové mince so známym
    priemerom) sa natiahnu dve meracie čiary; pomer pixelov dá šírku prsta.
    Pri ťahaní bodov sa zobrazuje lupa pre presné umiestnenie.

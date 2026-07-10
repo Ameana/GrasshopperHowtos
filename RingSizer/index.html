@@ -73,12 +73,30 @@
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     color: #8fa5d8; font-size: 0.65rem; text-align: center; padding: 8px;
   }
-  /* ---- kruh na prsteň ---- */
-  #ringStage { position: relative; height: 300px; display: flex; align-items: center; justify-content: center; }
+  /* ---- meracia plocha ---- */
+  #ringStage {
+    position: relative; height: 320px; display: flex; align-items: center; justify-content: center;
+    touch-action: none; /* prst položený na ploche nesmie rolovať stránku */
+  }
   #ringCircle {
     border: 2px solid var(--accent); border-radius: 50%;
     box-shadow: 0 0 0 2000px rgba(0,0,0,0.25);
+    display: none;
   }
+  #fingerGap {
+    height: 100%;
+    border-left: 2px solid var(--accent); border-right: 2px solid var(--accent);
+    background: rgba(232, 179, 75, 0.07);
+    position: relative;
+  }
+  #fingerGap::before, #fingerGap::after {
+    content: "▸"; position: absolute; color: var(--accent); font-size: 1rem;
+    top: 50%; transform: translateY(-50%);
+  }
+  #fingerGap::before { left: -18px; }
+  #fingerGap::after { content: "◂"; right: -18px; }
+  .modeRow label { font-size: 0.85rem; color: var(--text); display: flex; align-items: center; gap: 6px; }
+  .modeRow input[type=radio] { accent-color: var(--accent); width: 18px; height: 18px; }
   /* ---- fotka ---- */
   #photoWrap { position: relative; width: 100%; margin-top: 8px; }
   #photoCanvas { width: 100%; display: block; border-radius: 10px; touch-action: none; background: var(--card); }
@@ -109,7 +127,7 @@
 </header>
 
 <div class="tabs">
-  <div class="tab active" data-tab="ring">Prsteň na displeji</div>
+  <div class="tab active" data-tab="ring">Prst na displeji</div>
   <div class="tab" data-tab="photo">Fotka s mincou</div>
   <div class="tab" data-tab="table">Papierik &amp; tabuľka</div>
 </div>
@@ -118,9 +136,9 @@
 
 <!-- ================= METÓDA 1: prsteň na displeji ================= -->
 <section class="panel active" id="panel-ring">
-  <h2>Najpresnejšia metóda: priložte existujúci prsteň na displej</h2>
-  <p>Potrebujete prsteň, ktorý dotyčnej osobe sedí. Kruh na displeji zväčšujte,
-     kým presne nevyplní <b>vnútorný okraj</b> prsteňa.</p>
+  <h2>Zmerajte prst priamo na displeji</h2>
+  <p>Prst zľahka priložíte na displej medzi dve čiary a posuvníkom ich prisuniete
+     k okrajom prsta. Nič iné netreba — len raz skalibrovať displej kartou.</p>
 
   <div id="calibWarn" class="warn">
     ⚠️ Displej ešte nie je skalibrovaný — rozmery by boli nepresné.
@@ -142,12 +160,23 @@
     <span id="calibStatus" class="readout" style="min-width:0"></span>
   </div>
 
-  <h3>2. Priložte prsteň na kruh</h3>
-  <p>Položte prsteň na displej a upravte kruh tak, aby sa žltá čiara dotýkala
-     vnútorného okraja prsteňa po celom obvode.</p>
-  <div id="ringStage"><div id="ringCircle"></div></div>
+  <h3>2. Zmerajte</h3>
+  <div class="row modeRow">
+    <label><input type="radio" name="mmode" value="finger" checked> Prst na displeji</label>
+    <label><input type="radio" name="mmode" value="ring"> Existujúci prsteň</label>
+  </div>
+  <p id="hintFinger">Prst <b>zľahka</b> položte naplocho medzi žlté čiary (netlačte — pritlačený
+     prst sa rozšíri) a posuvníkom prisuňte čiary tesne k obom okrajom prsta v mieste,
+     kde sa bude nosiť prsteň. Ak je hánka širšia než prst, zmerajte aj hánku
+     a použite väčšiu hodnotu — prsteň cez ňu musí prejsť.</p>
+  <p id="hintRing" style="display:none">Položte prsteň na displej a upravte kruh tak,
+     aby sa žltá čiara dotýkala <b>vnútorného okraja</b> prsteňa po celom obvode.</p>
+  <div id="ringStage">
+    <div id="fingerGap"></div>
+    <div id="ringCircle"></div>
+  </div>
   <div class="row">
-    <input type="range" id="ringSlider" min="10" max="26" step="0.05" value="17">
+    <input type="range" id="ringSlider" min="10" max="30" step="0.05" value="17">
     <button class="btn small secondary" id="ringMinus">−0,1</button>
     <button class="btn small secondary" id="ringPlus">+0,1</button>
   </div>
@@ -303,17 +332,35 @@ document.getElementById("calibSave").addEventListener("click", () => {
 drawCard();
 if (pxPerMm > 0) { calibSlider.value = Math.round(pxPerMm * CARD_MM); drawCard(); updateCalibUI(); }
 
-/* ================= kruh na prsteň ================= */
+/* ================= meranie na displeji (prst / prsteň) ================= */
 const ringCircle = document.getElementById("ringCircle");
+const fingerGap = document.getElementById("fingerGap");
 const ringSlider = document.getElementById("ringSlider");
 const ringResult = document.getElementById("ringResult");
+let measureMode = "finger";
+
+document.querySelectorAll("input[name=mmode]").forEach(r => {
+  r.addEventListener("change", () => {
+    measureMode = r.value;
+    document.getElementById("hintFinger").style.display = measureMode === "finger" ? "" : "none";
+    document.getElementById("hintRing").style.display = measureMode === "ring" ? "" : "none";
+    drawRing();
+  });
+});
 
 function drawRing() {
   const dMm = parseFloat(ringSlider.value);
   const scale = pxPerMm > 0 ? pxPerMm : 6; // fallback len na náhľad
-  ringCircle.style.width = ringCircle.style.height = (dMm * scale) + "px";
+  const px = (dMm * scale) + "px";
+  fingerGap.style.display = measureMode === "finger" ? "block" : "none";
+  ringCircle.style.display = measureMode === "ring" ? "block" : "none";
+  if (measureMode === "finger") {
+    fingerGap.style.width = px;
+  } else {
+    ringCircle.style.width = ringCircle.style.height = px;
+  }
   if (pxPerMm > 0) {
-    renderResult(ringResult, dMm, "Vnútorný priemer");
+    renderResult(ringResult, dMm, measureMode === "finger" ? "Šírka prsta" : "Vnútorný priemer");
   } else {
     ringResult.style.display = "block";
     ringResult.innerHTML = "<p>Najprv skalibrujte displej kartou — potom sa tu zobrazí veľkosť.</p>";
